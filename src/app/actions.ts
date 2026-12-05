@@ -2,7 +2,8 @@
 
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
-import { cookies, headers } from "next/headers";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isVaultUnlocked } from "@/lib/items";
 import { buildPreview } from "@/lib/preview";
@@ -16,41 +17,43 @@ const fail = (error: string): Result<never> => ({ ok: false, error });
 
 // ---------- sign in ----------
 
-/** Where links in sign-in emails should lead: this site, whatever address it is opened on. */
-async function siteOrigin() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const proto = h.get("x-forwarded-proto") ?? "https";
-  return host ? `${proto}://${host}` : undefined;
+/** Compares two strings in constant time, so the passcode can't be guessed from response timing. */
+function sameSecret(given: string, expected: string) {
+  const a = createHash("sha256").update(given).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
 }
 
-export async function sendLoginCode(email: string): Promise<Result> {
-  if (email.trim().toLowerCase() !== allowedEmail()) return fail("This app is private.");
+function lockedMessage(until: string) {
+  const mins = Math.max(1, Math.ceil((new Date(until).getTime() - Date.now()) / 60000));
+  return `Too many wrong tries. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`;
+}
+
+/**
+ * Checks the passcode against APP_PASSCODE. Wrong tries are counted in the database:
+ * 5 in a row lock sign-in (and PIN reset) for 15 minutes.
+ */
+async function checkPasscode(passcode: string): Promise<Result> {
+  const expected = process.env.APP_PASSCODE;
+  if (!expected) return fail("No passcode set yet. Add APP_PASSCODE in Vercel, then redeploy.");
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({ email: allowedEmail(), options: { shouldCreateUser: true, emailRedirectTo: await siteOrigin() } });
-  return error ? fail(error.message) : ok(null);
+  const { data: lockedUntil } = await supabase.rpc("login_gate");
+  if (lockedUntil) return fail(lockedMessage(lockedUntil as string));
+  if (sameSecret(passcode, expected)) return ok(null);
+  const { data: nowLocked } = await supabase.rpc("login_record", { success: false });
+  return fail(nowLocked ? lockedMessage(nowLocked as string) : "Wrong passcode");
 }
 
-export async function verifyLoginCode(code: string): Promise<Result> {
-  const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ email: allowedEmail(), token: code.trim(), type: "email" });
-  if (error) return fail("That code didn't work. Check it, or send a new one.");
-  return ok(null);
-}
-
-export async function signInWithPassword(email: string, password: string): Promise<Result> {
-  if (email.trim().toLowerCase() !== allowedEmail()) return fail("This app is private.");
+export async function signInWithPasscode(passcode: string): Promise<Result> {
+  const check = await checkPasscode(passcode);
+  if (!check.ok) return check;
+  const password = process.env.SUPABASE_USER_PASSWORD;
+  if (!password) return fail("Server is missing SUPABASE_USER_PASSWORD");
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: allowedEmail(), password });
-  return error ? fail("Wrong email or password.") : ok(null);
-}
-
-/** Lets you sign in with a password, e.g. on the iPhone home-screen app where email links can't sign you in. */
-export async function setPassword(password: string): Promise<Result> {
-  const { supabase } = await requireUser();
-  if (password.length < 8) return fail("Use at least 8 characters");
-  const { error } = await supabase.auth.updateUser({ password });
-  return error ? fail(error.message) : ok(null);
+  if (error) return fail("Couldn't open your account. Check the server settings.");
+  await supabase.rpc("login_record", { success: true });
+  return ok(null);
 }
 
 export async function signOut() {
@@ -236,12 +239,11 @@ export async function changePin(current: string, next: string): Promise<Result> 
   return error ? fail(error.message) : ok(null);
 }
 
-/** Forgot PIN: prove it's you with your sign-in password, then the PIN is cleared and you set a new one. */
-export async function resetPinWithPassword(password: string): Promise<Result> {
-  const { user } = await requireUser();
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: allowedEmail(), password });
-  if (error) return fail("Wrong password. If you haven't set one, add it in Settings first.");
+/** Forgot PIN: prove it's you with your app passcode, then the PIN is cleared and you set a new one. */
+export async function resetPinWithPasscode(passcode: string): Promise<Result> {
+  const { supabase, user } = await requireUser();
+  const check = await checkPasscode(passcode);
+  if (!check.ok) return check;
   await supabase.from("settings").update({ pin_hash: null, failed_attempts: 0, locked_until: null }).eq("user_id", user.id);
   revalidatePath("/vault");
   return ok(null);

@@ -46,3 +46,48 @@ create policy "own items" on public.items
 drop policy if exists "own settings" on public.settings;
 create policy "own settings" on public.settings
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Counts wrong passcodes (single row). Only reachable through the two functions below.
+create table if not exists public.login_throttle (
+  id             int primary key default 1 check (id = 1),
+  failed         int not null default 0,
+  locked_until   timestamptz
+);
+insert into public.login_throttle (id) values (1) on conflict do nothing;
+alter table public.login_throttle enable row level security;
+
+create or replace function public.login_gate()
+returns timestamptz
+language sql security definer set search_path = public
+as $$
+  select case when locked_until > now() then locked_until else null end from login_throttle where id = 1;
+$$;
+
+create or replace function public.login_record(success boolean)
+returns timestamptz
+language plpgsql security definer set search_path = public
+as $$
+declare
+  result timestamptz;
+begin
+  if success then
+    -- Only a signed-in session may clear the counter, so it can't be reset from outside.
+    if auth.uid() is null then
+      raise exception 'not signed in';
+    end if;
+    update login_throttle set failed = 0, locked_until = null where id = 1;
+    return null;
+  end if;
+  update login_throttle
+     set failed = case when failed + 1 >= 5 then 0 else failed + 1 end,
+         locked_until = case when failed + 1 >= 5 then now() + interval '15 minutes' else locked_until end
+   where id = 1
+  returning case when locked_until > now() then locked_until else null end into result;
+  return result;
+end;
+$$;
+
+revoke all on function public.login_gate() from public;
+revoke all on function public.login_record(boolean) from public;
+grant execute on function public.login_gate() to anon, authenticated;
+grant execute on function public.login_record(boolean) to anon, authenticated;

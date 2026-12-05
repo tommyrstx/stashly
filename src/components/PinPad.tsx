@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { createPin, resetPinWithPassword, unlockVault } from "@/app/actions";
+import { createPin, resetPinWithPasscode, unlockVault } from "@/app/actions";
 import { DeleteIcon, LockIcon } from "./icons";
 import { PrimaryButton } from "./Sheet";
 
@@ -77,13 +77,13 @@ export function PinPad({ mode, lockedOut }: { mode: "create" | "unlock"; lockedO
     return (
       <div className="mx-auto mt-16 max-w-sm text-center">
         <h1 className="text-[22px] font-bold">Reset your PIN</h1>
-        <p className="mt-1.5 text-[15px] text-muted">Enter your sign-in password to clear your PIN and set a new one.</p>
+        <p className="mt-1.5 text-[15px] text-muted">Enter your app passcode to clear your PIN and set a new one.</p>
         <form
           className="mt-6 flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const res = await resetPinWithPassword(password);
+              const res = await resetPinWithPasscode(password);
               if (!res.ok) return setError(res.error);
               setReset("off");
               router.refresh();
@@ -95,8 +95,8 @@ export function PinPad({ mode, lockedOut }: { mode: "create" | "unlock"; lockedO
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Sign-in password"
-            aria-label="Sign-in password"
+            placeholder="App passcode"
+            aria-label="App passcode"
             className="h-12 rounded-xl border border-line bg-surface px-3 outline-none"
           />
           {error && <p className="text-sm text-now">{error}</p>}
