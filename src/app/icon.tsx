@@ -1,28 +1,18 @@
 import { ImageResponse } from "next/og";
+import { TRAY_BODY, TRAY_NOTCH } from "@/components/Logo";
 
 export const size = { width: 512, height: 512 };
 export const contentType = "image/png";
 
+/** Full-bleed mint square; iOS and Android round the corners themselves. */
 export default function Icon() {
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", background: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div
-          style={{
-            width: 300,
-            height: 300,
-            borderRadius: 84,
-            background: "#34D399",
-            color: "#000",
-            fontSize: 210,
-            fontWeight: 800,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          S
-        </div>
+      <div style={{ width: "100%", height: "100%", background: "#34D399", display: "flex" }}>
+        <svg width="512" height="512" viewBox="0 0 100 100">
+          <path d={TRAY_BODY} fill="#000" />
+          <path d={TRAY_NOTCH} fill="none" stroke="#34D399" strokeWidth="5" strokeLinejoin="round" />
+        </svg>
       </div>
     ),
     size,

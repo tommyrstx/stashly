@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useCallback, useContext, useEffect, useState } from "react";
 import type { Item, Section } from "@/lib/types";
 import { EditSheet } from "./EditSheet";
+import { LogoMark } from "./Logo";
 import { CheckIcon, GearIcon, HeartIcon, LockIcon, PinIcon, PlusIcon } from "./icons";
 import { SaveSheet } from "./SaveSheet";
 
@@ -104,7 +105,7 @@ export function AppShell({ counts, children }: { counts: Record<Section, number>
         {/* Desktop sidebar */}
         <aside className="hidden w-[240px] shrink-0 flex-col gap-5 border-r border-chip px-3.5 py-6 md:sticky md:top-0 md:flex md:h-dvh">
           <Link href="/wishlist" className="flex h-8 items-center gap-2.5 px-2 text-ink no-underline">
-            <span className="flex size-[26px] items-center justify-center rounded-lg bg-accent text-[15px] font-extrabold text-black">S</span>
+            <LogoMark size={26} radius={8} />
             <span className="text-lg font-bold tracking-tight">Stashly</span>
           </Link>
           <div>
