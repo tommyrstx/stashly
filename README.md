@@ -21,7 +21,7 @@ Works on desktop and as a home-screen web app on iPhone. Built with Next.js, Sup
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. **SQL Editor** → run [`supabase/schema.sql`](supabase/schema.sql).
-3. **Authentication → Users → Add user**: create a user with your email and a long random password (`openssl rand -hex 32`). That password goes in `SUPABASE_USER_PASSWORD`.
+3. **Authentication → Users → Add user**: create a user with the email `owner@stashly.invalid` (an internal name only; no mail is ever sent) and a long random password (`openssl rand -hex 32`), and tick **Auto Confirm User**. That password goes in `SUPABASE_USER_PASSWORD`.
 4. **Project Settings → API Keys**: copy the **Project URL** and the **publishable key**.
 
 ### 2. Vercel (hosting)
@@ -33,7 +33,6 @@ Works on desktop and as a home-screen web app on iPhone. Built with Next.js, Sup
    |---|---|
    | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key |
-   | `ALLOWED_EMAIL` | The user's email from step 1.3 |
    | `SUPABASE_USER_PASSWORD` | The user's password from step 1.3 |
    | `APP_PASSCODE` | The passcode you'll type to open the app |
    | `VAULT_SECRET` | A long random string (`openssl rand -hex 32`) |
@@ -55,5 +54,3 @@ npm install
 npm run dev                  # http://localhost:3000
 npm test                     # unit tests for link detection and parsing
 ```
-
-Note: Supabase's built-in email sender only allows a few emails per hour, which is plenty for one person.

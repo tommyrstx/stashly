@@ -22,11 +22,11 @@ export async function createClient() {
   });
 }
 
-export function allowedEmail(): string {
-  const email = process.env.ALLOWED_EMAIL?.trim().toLowerCase();
-  if (!email) throw new Error("ALLOWED_EMAIL is not set");
-  return email;
-}
+/**
+ * The app's single database account. It is only an internal sign-in name: the ".invalid"
+ * domain can never receive mail, so no email is ever sent or stored.
+ */
+export const ACCOUNT_LOGIN = "owner@stashly.invalid";
 
 /** The signed-in owner, or a redirect to the login page. Anyone else is signed out. */
 export const requireUser = cache(async () => {
@@ -34,7 +34,7 @@ export const requireUser = cache(async () => {
   const { data } = await supabase.auth.getUser();
   const user = data.user;
   if (!user) redirect("/login");
-  if (user.email?.toLowerCase() !== allowedEmail()) {
+  if (user.email?.toLowerCase() !== ACCOUNT_LOGIN) {
     await supabase.auth.signOut();
     redirect("/login");
   }

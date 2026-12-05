@@ -5,7 +5,7 @@ import { changePin, signOut } from "@/app/actions";
 import { PageHeader } from "./PageHeader";
 import { PrimaryButton } from "./Sheet";
 
-export function SettingsView({ email, hasPin }: { email: string; hasPin: boolean }) {
+export function SettingsView({ hasPin }: { hasPin: boolean }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -18,8 +18,7 @@ export function SettingsView({ email, hasPin }: { email: string; hasPin: boolean
 
       <section className="mt-6 rounded-2xl bg-surface p-4">
         <h2 className="text-[13px] font-semibold tracking-wider text-muted uppercase">Account</h2>
-        <p className="mt-2 text-[15px]">{email}</p>
-        <p className="mt-1 text-[13px] text-muted">
+        <p className="mt-2 text-[13px] text-muted">
           You sign in with your app passcode. To change it, edit APP_PASSCODE in your Vercel project settings and redeploy.
         </p>
         <form action={signOut} className="mt-4">

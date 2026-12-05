@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isVaultUnlocked } from "@/lib/items";
 import { buildPreview } from "@/lib/preview";
-import { allowedEmail, createClient, requireUser } from "@/lib/supabase/server";
+import { ACCOUNT_LOGIN, createClient, requireUser } from "@/lib/supabase/server";
 import { PLACE_CATEGORIES, PRIORITIES, SECTIONS, type Item, type LinkPreview, type Priority, type Section } from "@/lib/types";
 import { makeUnlockToken, VAULT_COOKIE, vaultCookieOptions } from "@/lib/vault";
 
@@ -50,7 +50,7 @@ export async function signInWithPasscode(passcode: string): Promise<Result> {
   const password = process.env.SUPABASE_USER_PASSWORD;
   if (!password) return fail("Server is missing SUPABASE_USER_PASSWORD");
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: allowedEmail(), password });
+  const { error } = await supabase.auth.signInWithPassword({ email: ACCOUNT_LOGIN, password });
   if (error) return fail("Couldn't open your account. Check the server settings.");
   await supabase.rpc("login_record", { success: true });
   return ok(null);
