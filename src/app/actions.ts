@@ -2,7 +2,7 @@
 
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isVaultUnlocked } from "@/lib/items";
 import { buildPreview } from "@/lib/preview";
@@ -16,10 +16,18 @@ const fail = (error: string): Result<never> => ({ ok: false, error });
 
 // ---------- sign in ----------
 
+/** Where links in sign-in emails should lead: this site, whatever address it is opened on. */
+async function siteOrigin() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  return host ? `${proto}://${host}` : undefined;
+}
+
 export async function sendLoginCode(email: string): Promise<Result> {
   if (email.trim().toLowerCase() !== allowedEmail()) return fail("This app is private.");
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({ email: allowedEmail(), options: { shouldCreateUser: true } });
+  const { error } = await supabase.auth.signInWithOtp({ email: allowedEmail(), options: { shouldCreateUser: true, emailRedirectTo: await siteOrigin() } });
   return error ? fail(error.message) : ok(null);
 }
 
@@ -217,7 +225,7 @@ export async function changePin(current: string, next: string): Promise<Result> 
 export async function sendPinResetCode(): Promise<Result> {
   await requireUser();
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({ email: allowedEmail(), options: { shouldCreateUser: false } });
+  const { error } = await supabase.auth.signInWithOtp({ email: allowedEmail(), options: { shouldCreateUser: false, emailRedirectTo: await siteOrigin() } });
   return error ? fail(error.message) : ok(null);
 }
 

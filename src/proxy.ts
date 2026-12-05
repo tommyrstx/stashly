@@ -23,6 +23,23 @@ export async function proxy(request: NextRequest) {
     },
   );
 
+  // Sign-in links from the email arrive as ?code=… (or ?token_hash=…). Finish signing in, then open the app.
+  const params = request.nextUrl.searchParams;
+  const code = params.get("code");
+  const tokenHash = params.get("token_hash");
+  if (code || tokenHash) {
+    const { error } = code
+      ? await supabase.auth.exchangeCodeForSession(code)
+      : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: (params.get("type") as "email") ?? "email" });
+    const url = request.nextUrl.clone();
+    url.search = "";
+    url.pathname = error ? "/login" : "/wishlist";
+    if (error) url.searchParams.set("error", "link");
+    const redirect = NextResponse.redirect(url);
+    for (const c of response.cookies.getAll()) redirect.cookies.set(c);
+    return redirect;
+  }
+
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
