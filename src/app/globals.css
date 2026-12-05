@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #000000;
+  --color-panel: #0a0a0a;
+  --color-surface: #141414;
+  --color-raised: #1c1c1c;
+  --color-chip: #1f1f1f;
+  --color-line: #262626;
+  --color-line-strong: #2e2e2e;
+  --color-ink: #f5f5f5;
+  --color-soft: #d4d4d4;
+  --color-muted: #a3a3a3;
+  --color-faint: #737373;
+  --color-accent: #34d399;
+  --color-now: #fb7185;
+  --color-grab: #fbbf24;
+  --color-plan: #60a5fa;
+  --color-someday: #a3a3a3;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+/* Inputs at 16px stop iOS Safari from zooming in on focus. */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+}
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 16px);
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.anim-sheet {
+  animation: sheet-in 180ms ease-out;
+}
+.anim-fade {
+  animation: fade-in 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-sheet,
+  .anim-fade {
+    animation: none;
+  }
+}
+
+/* Leaflet, dark */
+.leaflet-container {
+  background: #0b0b0b;
+  font-family: var(--font-sans);
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #1c1c1c;
+  color: #f5f5f5;
+}
+.leaflet-control-attribution {
+  background: rgba(0, 0, 0, 0.6) !important;
+  color: #a3a3a3 !important;
+}
+.leaflet-control-attribution a {
+  color: #d4d4d4 !important;
+}
+.leaflet-bar a {
+  background: #1c1c1c !important;
+  color: #f5f5f5 !important;
+  border-color: #2e2e2e !important;
+}
