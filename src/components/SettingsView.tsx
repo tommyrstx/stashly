@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { changePin, signOut } from "@/app/actions";
+import { changePin, setPassword, signOut } from "@/app/actions";
 import { PageHeader } from "./PageHeader";
 import { PrimaryButton } from "./Sheet";
 
@@ -10,6 +10,8 @@ export function SettingsView({ email, hasPin }: { email: string; hasPin: boolean
   const [next, setNext] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const [pw, setPw] = useState("");
+  const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const digits = (v: string) => v.replace(/\D/g, "").slice(0, 6);
 
   return (
@@ -22,6 +24,36 @@ export function SettingsView({ email, hasPin }: { email: string; hasPin: boolean
         <p className="mt-1 text-[13px] text-muted">Only this email can sign in.</p>
         <form action={signOut} className="mt-4">
           <button className="h-11 w-full rounded-xl border border-line-strong text-[15px] font-semibold">Sign out</button>
+        </form>
+      </section>
+
+      <section className="mt-4 rounded-2xl bg-surface p-4">
+        <h2 className="text-[13px] font-semibold tracking-wider text-muted uppercase">Sign-in password</h2>
+        <p className="mt-2 text-[13px] text-muted">Use this to sign in on your iPhone home-screen app.</p>
+        <form
+          className="mt-3 flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(async () => {
+              const res = await setPassword(pw);
+              setPwMsg(res.ok ? { ok: true, text: "Password saved" } : { ok: false, text: res.error });
+              if (res.ok) setPw("");
+            });
+          }}
+        >
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+            placeholder="New password (8+ characters)"
+            aria-label="New password"
+            className="h-12 rounded-xl border border-line bg-bg px-3 outline-none"
+          />
+          {pwMsg && <p className={`text-sm ${pwMsg.ok ? "text-accent" : "text-now"}`}>{pwMsg.text}</p>}
+          <PrimaryButton type="submit" disabled={pending || pw.length < 8}>
+            Save password
+          </PrimaryButton>
         </form>
       </section>
 

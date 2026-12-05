@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { createPin, resetPinWithCode, sendPinResetCode, unlockVault } from "@/app/actions";
+import { createPin, resetPinWithPassword, unlockVault } from "@/app/actions";
 import { DeleteIcon, LockIcon } from "./icons";
 import { PrimaryButton } from "./Sheet";
 
@@ -15,8 +15,8 @@ export function PinPad({ mode, lockedOut }: { mode: "create" | "unlock"; lockedO
   const [first, setFirst] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(lockedOut ? "Too many tries. Try again in a few minutes." : null);
   const [pending, start] = useTransition();
-  const [reset, setReset] = useState<"off" | "sent">("off");
-  const [code, setCode] = useState("");
+  const [reset, setReset] = useState<"off" | "on">("off");
+  const [password, setPassword] = useState("");
 
   const submit = useCallback(
     (value: string) => {
@@ -73,17 +73,17 @@ export function PinPad({ mode, lockedOut }: { mode: "create" | "unlock"; lockedO
   const subtitle =
     mode === "create" ? (first === null ? "6 digits. You'll enter it to open the Vault." : "Enter the same 6 digits again") : "Enter your 6-digit PIN";
 
-  if (reset === "sent") {
+  if (reset === "on") {
     return (
       <div className="mx-auto mt-16 max-w-sm text-center">
         <h1 className="text-[22px] font-bold">Reset your PIN</h1>
-        <p className="mt-1.5 text-[15px] text-muted">We emailed you a code. Enter it to clear your PIN and set a new one.</p>
+        <p className="mt-1.5 text-[15px] text-muted">Enter your sign-in password to clear your PIN and set a new one.</p>
         <form
           className="mt-6 flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const res = await resetPinWithCode(code);
+              const res = await resetPinWithPassword(password);
               if (!res.ok) return setError(res.error);
               setReset("off");
               router.refresh();
@@ -91,16 +91,16 @@ export function PinPad({ mode, lockedOut }: { mode: "create" | "unlock"; lockedO
           }}
         >
           <input
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            placeholder="Code from email"
-            aria-label="Code from email"
-            className="h-12 rounded-xl border border-line bg-surface px-3 text-center text-lg tracking-[0.3em] outline-none"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Sign-in password"
+            aria-label="Sign-in password"
+            className="h-12 rounded-xl border border-line bg-surface px-3 outline-none"
           />
           {error && <p className="text-sm text-now">{error}</p>}
-          <PrimaryButton type="submit" disabled={pending || code.length < 6}>
+          <PrimaryButton type="submit" disabled={pending || !password}>
             Reset PIN
           </PrimaryButton>
           <button type="button" onClick={() => setReset("off")} className="h-11 text-sm text-muted">
@@ -146,14 +146,10 @@ export function PinPad({ mode, lockedOut }: { mode: "create" | "unlock"; lockedO
       </div>
       {mode === "unlock" && (
         <button
-          onClick={() =>
-            start(async () => {
-              const res = await sendPinResetCode();
-              if (!res.ok) return setError(res.error);
-              setError(null);
-              setReset("sent");
-            })
-          }
+          onClick={() => {
+            setError(null);
+            setReset("on");
+          }}
           className="mt-3.5 h-11 text-sm text-muted hover:text-ink"
         >
           Forgot PIN?

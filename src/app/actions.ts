@@ -38,6 +38,21 @@ export async function verifyLoginCode(code: string): Promise<Result> {
   return ok(null);
 }
 
+export async function signInWithPassword(email: string, password: string): Promise<Result> {
+  if (email.trim().toLowerCase() !== allowedEmail()) return fail("This app is private.");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email: allowedEmail(), password });
+  return error ? fail("Wrong email or password.") : ok(null);
+}
+
+/** Lets you sign in with a password, e.g. on the iPhone home-screen app where email links can't sign you in. */
+export async function setPassword(password: string): Promise<Result> {
+  const { supabase } = await requireUser();
+  if (password.length < 8) return fail("Use at least 8 characters");
+  const { error } = await supabase.auth.updateUser({ password });
+  return error ? fail(error.message) : ok(null);
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
@@ -221,19 +236,12 @@ export async function changePin(current: string, next: string): Promise<Result> 
   return error ? fail(error.message) : ok(null);
 }
 
-/** Forgot PIN: prove it's you with a fresh email code, then the PIN is cleared and you set a new one. */
-export async function sendPinResetCode(): Promise<Result> {
-  await requireUser();
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({ email: allowedEmail(), options: { shouldCreateUser: false, emailRedirectTo: await siteOrigin() } });
-  return error ? fail(error.message) : ok(null);
-}
-
-export async function resetPinWithCode(code: string): Promise<Result> {
+/** Forgot PIN: prove it's you with your sign-in password, then the PIN is cleared and you set a new one. */
+export async function resetPinWithPassword(password: string): Promise<Result> {
   const { user } = await requireUser();
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ email: allowedEmail(), token: code.trim(), type: "email" });
-  if (error) return fail("That code didn't work.");
+  const { error } = await supabase.auth.signInWithPassword({ email: allowedEmail(), password });
+  if (error) return fail("Wrong password. If you haven't set one, add it in Settings first.");
   await supabase.from("settings").update({ pin_hash: null, failed_attempts: 0, locked_until: null }).eq("user_id", user.id);
   revalidatePath("/vault");
   return ok(null);

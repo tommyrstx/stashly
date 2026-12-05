@@ -12,8 +12,8 @@ Works on desktop and as a home-screen web app on iPhone. Built with Next.js, Sup
   - Anything else: you pick. Moving a site's link to another section teaches it for next time.
 - **Nothing is mirrored.** Only text is stored (title, link, preview-image address, coordinates). Images and map tiles load live from their source.
 - **Wishlist priority:** Now / Grab / Plan / Someday. A *need by* date within 7 days moves an item into Now.
-- **Vault:** 6-digit PIN, checked on the server. Vault links are never sent to the browser while it is locked. It locks after 5 minutes without activity, and 5 wrong tries lock it for 5 minutes. Forgot the PIN? Reset it with a code sent to your email.
-- **Only you can sign in:** sign-in is by an emailed code, and only `ALLOWED_EMAIL` is accepted. Every row in the database is also locked to your user with row level security.
+- **Vault:** 6-digit PIN, checked on the server. Vault links are never sent to the browser while it is locked. It locks after 5 minutes without activity, and 5 wrong tries lock it for 5 minutes. Forgot the PIN? Reset it with your sign-in password.
+- **Only you can sign in:** only `ALLOWED_EMAIL` is accepted. The first sign-in is by an emailed link (or code); then set a password in Settings and use it everywhere, including the iPhone home-screen app. Every row in the database is also locked to your user with row level security.
 
 ## Setup
 
@@ -21,10 +21,9 @@ Works on desktop and as a home-screen web app on iPhone. Built with Next.js, Sup
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. **SQL Editor** → paste the contents of [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
-3. **Authentication → Emails → Templates**: in both **Magic Link** and **Confirm signup**, add the code to the message, e.g.
-   `<p>Your Stashly code: <strong>{{ .Token }}</strong></p>`
-   (A code is used instead of a link because iPhone home-screen apps don't share sign-ins with Safari.)
-4. **Project Settings → API Keys**: copy the **Project URL** and the **publishable key**.
+3. **Authentication → URL Configuration**: set **Site URL** to your Vercel address and add `https://<your-app>.vercel.app/**` to **Redirect URLs**.
+4. Optional: **Authentication → Emails → Templates → Magic Link**: add `{{ .Token }}` to the message to also get a typeable code.
+5. **Project Settings → API Keys**: copy the **Project URL** and the **publishable key**.
 
 ### 2. Vercel (hosting)
 
@@ -39,14 +38,14 @@ Works on desktop and as a home-screen web app on iPhone. Built with Next.js, Sup
    | `VAULT_SECRET` | A long random string (`openssl rand -hex 32`) |
    | `CRON_SECRET` | Another random string (`openssl rand -hex 16`) |
 
-3. Deploy. Then in Supabase, **Authentication → URL Configuration**, set **Site URL** to your Vercel address.
-4. Sign in once, then optionally turn off **Authentication → Sign In / Providers → Allow new users to sign up** for an extra lock.
+3. Deploy, open the site on your computer, sign in with the emailed link, and set a password in **Settings**.
+4. Optionally turn off **Authentication → Sign In / Providers → Allow new users to sign up** for an extra lock.
 
 A daily Vercel Cron job (`vercel.json`) pings the database so the free Supabase project never pauses.
 
 ### 3. iPhone
 
-Open your Vercel address in **Safari** → **Share** → **Add to Home Screen**.
+Open your Vercel address in **Safari** → **Share** → **Add to Home Screen**, then sign in with your email and password.
 
 ## Development
 
