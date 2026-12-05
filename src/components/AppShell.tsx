@@ -153,7 +153,7 @@ export function AppShell({ counts, children }: { counts: Record<Section, number>
       {/* Phone tab bar */}
       <nav
         aria-label="Sections"
-        className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 items-center border-t border-line bg-panel/95 px-3 pt-2 backdrop-blur md:hidden"
+        className="tabbar pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 items-center border-t border-line bg-panel px-3 pt-2 md:hidden"
       >
         {NAV.map(({ href, label, Icon }) => {
           const active = pathname.startsWith(href);

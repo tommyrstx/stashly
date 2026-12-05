@@ -20,7 +20,9 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
 }
 
-html,
+html {
+  background: var(--color-panel);
+}
 body {
   background: var(--color-bg);
   color: var(--color-ink);
@@ -52,6 +54,20 @@ textarea {
 
 .pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom), 12px);
+}
+/*
+ * iPhone home-screen apps can stop bottom-fixed elements short of the screen edge, leaving a strip
+ * under the tab bar. Painting the tab bar's colour below it fills that strip, whatever its size.
+ */
+.tabbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 200px;
+  background: inherit;
+  pointer-events: none;
 }
 .pt-safe {
   padding-top: max(env(safe-area-inset-top), 16px);
