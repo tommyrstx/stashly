@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { changePin, signOut } from "@/app/actions";
 import { PageHeader } from "./PageHeader";
@@ -25,6 +26,14 @@ export function SettingsView({ hasPin }: { hasPin: boolean }) {
           <button className="h-11 w-full rounded-xl border border-line-strong text-[15px] font-semibold">Sign out</button>
         </form>
       </section>
+
+      <Link href="/import" className="mt-4 flex items-center justify-between rounded-2xl bg-surface p-4">
+        <span>
+          <span className="block text-[15px] font-semibold">Import links</span>
+          <span className="mt-0.5 block text-[13px] text-muted">From Shopee, Tokopedia, or a pasted list</span>
+        </span>
+        <span aria-hidden="true" className="text-faint">›</span>
+      </Link>
 
       <section className="mt-4 rounded-2xl bg-surface p-4">
         <h2 className="text-[13px] font-semibold tracking-wider text-muted uppercase">Vault PIN</h2>

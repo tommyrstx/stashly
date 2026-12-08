@@ -121,3 +121,22 @@ describe("page metadata", () => {
     expect(formatPrice(null)).toBeNull();
   });
 });
+
+import { buildBookmarklet, parseImport } from "./bookmarklet";
+
+describe("bulk import parsing", () => {
+  it("reads the bookmark's JSON", () => {
+    const r = parseImport(JSON.stringify({ v: 1, source: "Shopee", items: [{ url: "https://shopee.co.id/a-i.1.2", title: "A", price: "Rp1" }, { url: "javascript:alert(1)" }] }));
+    expect(r.source).toBe("Shopee");
+    expect(r.items).toEqual([{ url: "https://shopee.co.id/a-i.1.2", title: "A", price: "Rp1" }]);
+  });
+  it("pulls links out of any pasted text and drops duplicates", () => {
+    const r = parseImport("look https://a.com/x and https://b.com/y, again https://a.com/x");
+    expect(r.items.map((i) => i.url)).toEqual(["https://a.com/x", "https://b.com/y"]);
+  });
+  it("builds a bookmarklet that targets this site", () => {
+    const code = decodeURIComponent(buildBookmarklet("https://stashly.example").slice("javascript:".length));
+    expect(code).toContain("https://stashly.example");
+    expect(() => new Function(code)).not.toThrow();
+  });
+});

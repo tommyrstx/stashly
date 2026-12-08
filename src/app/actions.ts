@@ -248,3 +248,57 @@ export async function resetPinWithPasscode(passcode: string): Promise<Result> {
   revalidatePath("/vault");
   return ok(null);
 }
+
+// ---------- bulk import ----------
+
+/**
+ * Saves many links at once (from the "Copy to Stashly" bookmark or a pasted list).
+ * Links already in the chosen section are skipped. The first item in the list ends up on top.
+ */
+export async function importItems(
+  input: { url: string; title?: string | null; price?: string | null; image?: string | null }[],
+  section: Section,
+  priority: Priority,
+): Promise<Result<{ added: number; skipped: number }>> {
+  const { supabase, user } = await requireUser();
+  if (!SECTIONS.includes(section)) return fail("Pick where to save them");
+  if (section === "vault" && !(await isVaultUnlocked(user.id))) return fail("Unlock the Vault first");
+  const { baseDomain, hostnameOf, platformName } = await import("@/lib/platform");
+  const items = input
+    .slice(0, 1000)
+    .map((i) => ({ ...i, url: str(i.url, 2000) }))
+    .filter((i): i is typeof i & { url: string } => Boolean(i.url && /^https?:\/\//i.test(i.url)));
+  if (!items.length) return fail("No links found");
+
+  const { data: existing } = await supabase.from("items").select("url").eq("section", section);
+  const have = new Set((existing ?? []).map((r) => r.url as string));
+  const fresh = items.filter((i) => !have.has(i.url));
+  const now = Date.now();
+  const rows = fresh.map((i, idx) => {
+    const domain = baseDomain(hostnameOf(i.url));
+    return {
+      ...clean(
+        {
+          section,
+          title: str(i.title, 300) ?? domain,
+          image_url: i.image && /^https?:\/\//i.test(i.image) ? i.image : null,
+          price: i.price ?? null,
+          priority,
+          site_name: platformName(i.url),
+          platform: platformName(i.url),
+        },
+        section,
+      ),
+      url: i.url,
+      domain,
+      // Spread timestamps so the list keeps its order, first item newest.
+      created_at: new Date(now - idx * 1000).toISOString(),
+    };
+  });
+  for (let start = 0; start < rows.length; start += 200) {
+    const { error } = await supabase.from("items").insert(rows.slice(start, start + 200));
+    if (error) return fail(error.message);
+  }
+  revalidatePath("/", "layout");
+  return ok({ added: rows.length, skipped: items.length - rows.length });
+}

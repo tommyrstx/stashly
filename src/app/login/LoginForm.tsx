@@ -22,7 +22,9 @@ export function LoginForm() {
             setPasscode("");
             return setError(res.error);
           }
-          router.replace("/wishlist");
+          // Arrived from the "Copy to Stashly" bookmark while signed out: carry its items on to Import.
+          const hash = window.location.hash;
+          router.replace(hash.startsWith("#stashly=") ? `/import${hash}` : "/wishlist");
           router.refresh();
         });
       }}
