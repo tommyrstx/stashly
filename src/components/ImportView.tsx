@@ -79,8 +79,10 @@ export function ImportView() {
     start(async () => {
       const res = await importItems(parsed.items, section, priority, category === "none" ? null : category);
       if (!res.ok) return setError(res.error);
-      const { added, skipped } = res.data;
-      toast({ text: `Imported ${added} to ${LABEL[section]}${skipped ? ` · ${skipped} already there` : ""}` });
+      const { added, skipped, refreshed } = res.data;
+      toast({
+        text: `Imported ${added} to ${LABEL[section]}${skipped ? ` · ${refreshed || skipped} ${refreshed ? "updated" : "already there"}` : ""}`,
+      });
       router.push(`/${section}`);
     });
   }
@@ -166,7 +168,7 @@ export function ImportView() {
           {error && <p className="mt-3 text-sm text-now">{error}</p>}
           <div className="mt-4 flex flex-col gap-2 pb-4">
             <PrimaryButton disabled={pending} onClick={save}>
-              {pending ? "Importing…" : `Import ${count} to ${LABEL[section]}`}
+              {pending ? "Importing… (saving pictures)" : `Import ${count} to ${LABEL[section]}`}
             </PrimaryButton>
             <button type="button" onClick={() => setText("")} className="h-11 text-sm text-muted">
               Start over

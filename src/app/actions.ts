@@ -9,6 +9,7 @@ import { isVaultUnlocked } from "@/lib/items";
 import { buildPreview } from "@/lib/preview";
 import { ACCOUNT_LOGIN, createClient, requireUser } from "@/lib/supabase/server";
 import { PLACE_CATEGORIES, PRIORITIES, SECTIONS, type Category, type Item, type LinkPreview, type Priority, type Section } from "@/lib/types";
+import { keepThumbnail, mapLimit } from "@/lib/thumbs";
 import { suggestCategory } from "@/lib/wishcats";
 import { makeUnlockToken, VAULT_COOKIE, vaultCookieOptions } from "@/lib/vault";
 
@@ -127,16 +128,17 @@ function pickCategory(categories: Category[], requested: unknown, title: string 
 }
 
 export async function saveItem(input: Partial<Item>): Promise<Result<{ id: string }>> {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const section = input.section as Section;
   if (!SECTIONS.includes(section)) return fail("Pick where to save it");
   const url = str(input.url, 2000);
   if (!url || !/^https?:\/\//i.test(url)) return fail("That doesn't look like a link");
   const categories = section === "wishlist" ? await ownCategories() : [];
   const category_id = section === "wishlist" ? pickCategory(categories, input.category_id, input.title, input.category_id === undefined) : null;
+  const image_url = section === "wishlist" ? await keepThumbnail(supabase, user.id, input.image_url) : input.image_url;
   const { data, error } = await supabase
     .from("items")
-    .insert({ ...clean({ ...input, category_id }, section), url, domain: str(input.domain, 200) })
+    .insert({ ...clean({ ...input, image_url, category_id }, section), url, domain: str(input.domain, 200) })
     .select("id")
     .single();
   if (error) return fail(error.message);
@@ -286,7 +288,7 @@ export async function importItems(
   priority: Priority,
   /** A category for all of them, or "auto" to suggest one per item from its name. */
   category: string | "auto" | null = "auto",
-): Promise<Result<{ added: number; skipped: number }>> {
+): Promise<Result<{ added: number; skipped: number; refreshed: number }>> {
   const { supabase, user } = await requireUser();
   if (!SECTIONS.includes(section)) return fail("Pick where to save them");
   if (section === "vault" && !(await isVaultUnlocked(user.id))) return fail("Unlock the Vault first");
@@ -297,9 +299,34 @@ export async function importItems(
     .filter((i): i is typeof i & { url: string } => Boolean(i.url && /^https?:\/\//i.test(i.url)));
   if (!items.length) return fail("No links found");
 
-  const { data: existing } = await supabase.from("items").select("url").eq("section", section);
-  const have = new Set((existing ?? []).map((r) => r.url as string));
+  const { data: existing } = await supabase.from("items").select("id, url").eq("section", section);
+  const have = new Map((existing ?? []).map((r) => [r.url as string, r.id as string]));
   const fresh = items.filter((i) => !have.has(i.url));
+
+  // Keep lasting copies of Wishlist pictures (shop links can expire within the hour).
+  const keep = section === "wishlist";
+  const thumbs = new Map<string, string | null>();
+  if (keep) {
+    await mapLimit(items, 6, async (i) => {
+      if (i.image) thumbs.set(i.url, await keepThumbnail(supabase, user.id, i.image));
+    });
+  }
+  // Items you already have get their picture and price refreshed.
+  let refreshed = 0;
+  if (keep) {
+    await mapLimit(
+      items.filter((i) => have.has(i.url) && (thumbs.get(i.url) || i.price)),
+      6,
+      async (i) => {
+        const update: Record<string, unknown> = {};
+        const t = thumbs.get(i.url);
+        if (t) update.image_url = t;
+        if (i.price) update.price = str(i.price, 40);
+        const { error } = await supabase.from("items").update(update).eq("id", have.get(i.url)!);
+        if (!error) refreshed++;
+      },
+    );
+  }
   const categories = section === "wishlist" ? await ownCategories() : [];
   const now = Date.now();
   const rows = fresh.map((i, idx) => {
@@ -310,7 +337,7 @@ export async function importItems(
         {
           section,
           title: str(i.title, 300) ?? domain,
-          image_url: i.image && /^https?:\/\//i.test(i.image) ? i.image : null,
+          image_url: thumbs.get(i.url) ?? (i.image && /^https?:\/\//i.test(i.image) ? i.image : null),
           price: i.price ?? null,
           priority,
           site_name: platformName(i.url),
@@ -330,7 +357,7 @@ export async function importItems(
     if (error) return fail(error.message);
   }
   revalidatePath("/", "layout");
-  return ok({ added: rows.length, skipped: items.length - rows.length });
+  return ok({ added: rows.length, skipped: items.length - rows.length, refreshed });
 }
 
 // ---------- bulk changes (select mode) ----------

@@ -88,3 +88,38 @@ export async function safeFetch(
   }
   throw new Error("Too many redirects");
 }
+
+/**
+ * Downloads a small image (a product thumbnail), with the same safety checks as page fetches.
+ * Returns null for anything that isn't an image or is larger than `maxBytes`.
+ */
+export async function fetchImage(input: string, maxBytes = 500_000): Promise<{ bytes: Uint8Array; type: string } | null> {
+  try {
+    let url = new URL(input);
+    const signal = AbortSignal.timeout(8000);
+    for (let hop = 0; hop < 5; hop++) {
+      await assertPublic(url);
+      const res = await fetch(url, {
+        redirect: "manual",
+        signal,
+        headers: { "user-agent": BROWSER_UA, accept: "image/avif,image/webp,image/*;q=0.9", referer: `${url.origin}/` },
+      });
+      const location = res.headers.get("location");
+      if (res.status >= 300 && res.status < 400 && location) {
+        await res.body?.cancel();
+        url = new URL(location, url);
+        continue;
+      }
+      const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
+      if (!res.ok || !type.startsWith("image/") || Number(res.headers.get("content-length") ?? 0) > maxBytes) {
+        await res.body?.cancel();
+        return null;
+      }
+      const buf = new Uint8Array(await res.arrayBuffer());
+      return buf.byteLength > maxBytes || buf.byteLength < 200 ? null : { bytes: buf, type };
+    }
+  } catch {
+    /* unreachable or blocked: no thumbnail */
+  }
+  return null;
+}

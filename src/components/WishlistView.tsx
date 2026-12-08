@@ -133,7 +133,7 @@ function ItemView({ item, categoryName, showPriority, selecting, selected, onSel
         {check}
         <Thumb src={item.image_url} seed={item.domain ?? item.title} className="size-[52px] rounded-[10px]" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold">{item.title}</div>
+          <div className="line-clamp-2 text-[15px] leading-snug font-semibold">{item.title}</div>
           <div className="mt-0.5 truncate text-[13px] text-muted">
             <Meta item={item} categoryName={categoryName} showPriority={showPriority} />
           </div>
@@ -216,7 +216,7 @@ function GroupView({ group, droppable, children, isOver }: { group: Group; dropp
   return (
     <section
       ref={setNodeRef}
-      className={`mt-4 rounded-2xl transition-colors md:mt-0 ${active ? "bg-[#0d1f18] outline-2 outline-offset-4 outline-accent outline-dashed" : ""}`}
+      className={`mt-4 min-w-0 rounded-2xl transition-colors md:mt-0 ${active ? "bg-[#0d1f18] outline-2 outline-offset-4 outline-accent outline-dashed" : ""}`}
     >
       <div className="flex h-6 items-center gap-2">
         {group.color !== "none" && <span className="size-2 rounded-full" style={{ background: group.color }} />}
@@ -494,7 +494,7 @@ export function WishlistView({ items: serverItems }: { items: Item[] }) {
             className={`mt-1 pb-24 md:mt-5 ${
               prefs.groupBy === "none"
                 ? "md:grid md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-4"
-                : "grid items-start gap-x-5 md:grid-flow-col md:auto-cols-[minmax(240px,1fr)] md:overflow-x-auto md:pb-28"
+                : "grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 md:grid-flow-col md:grid-cols-none md:auto-cols-[minmax(240px,1fr)] md:overflow-x-auto md:pb-28"
             }`}
           >
             {groups.map((g) => {

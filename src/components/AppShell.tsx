@@ -157,7 +157,7 @@ export function AppShell({
           </Link>
         </aside>
 
-        <main className="pt-safe min-w-0 flex-1 px-4 pb-32 md:px-8 md:pt-7 md:pb-10">{children}</main>
+        <main className="pt-safe min-w-0 flex-1 overflow-x-clip px-4 pb-32 md:px-8 md:pt-7 md:pb-10">{children}</main>
       </div>
 
       {/* Phone tab bar */}
