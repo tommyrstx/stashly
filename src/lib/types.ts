@@ -43,7 +43,16 @@ export interface Item {
   lat: number | null;
   lng: number | null;
   platform: string | null;
+  category_id: string | null;
+  priority_locked: boolean;
   created_at: string;
+}
+
+/** One of your own Wishlist categories. */
+export interface Category {
+  id: string;
+  name: string;
+  position: number;
 }
 
 /** What the app learns from a link before it is saved. */

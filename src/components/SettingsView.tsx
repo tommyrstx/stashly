@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { changePin, signOut } from "@/app/actions";
+import { CategoryManager } from "./CategoryManager";
 import { PageHeader } from "./PageHeader";
 import { PrimaryButton } from "./Sheet";
 
@@ -34,6 +35,8 @@ export function SettingsView({ hasPin }: { hasPin: boolean }) {
         </span>
         <span aria-hidden="true" className="text-faint">›</span>
       </Link>
+
+      <CategoryManager />
 
       <section className="mt-4 rounded-2xl bg-surface p-4">
         <h2 className="text-[13px] font-semibold tracking-wider text-muted uppercase">Vault PIN</h2>

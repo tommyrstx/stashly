@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { deleteItem, updateItem } from "@/app/actions";
 import type { Item, Priority, Section } from "@/lib/types";
 import { useShell } from "./AppShell";
+import { CategoryChooser } from "./CategoryChooser";
 import { CategoryPicker, PriorityPicker, SectionPicker, TextField } from "./fields";
 import { ExternalIcon } from "./icons";
 import { PrimaryButton, SectionLabel, Sheet } from "./Sheet";
@@ -18,6 +19,7 @@ export function EditSheet({ item, onClose }: { item: Item; onClose: () => void }
   const [needBy, setNeedBy] = useState(item.need_by ?? "");
   const [price, setPrice] = useState(item.price ?? "");
   const [category, setCategory] = useState<string | null>(item.category);
+  const [wishCategory, setWishCategory] = useState<string | null>(item.category_id);
   const [city, setCity] = useState(item.city ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export function EditSheet({ item, onClose }: { item: Item; onClose: () => void }
         need_by: needBy || null,
         price: price || null,
         category,
+        ...(section === "wishlist" ? { category_id: wishCategory } : {}),
         city: city || null,
         area: city === (item.city ?? "") ? item.area : null,
       });
@@ -88,6 +91,8 @@ export function EditSheet({ item, onClose }: { item: Item; onClose: () => void }
         <>
           <SectionLabel>Priority</SectionLabel>
           <PriorityPicker value={priority} onChange={setPriority} />
+          <SectionLabel>Category</SectionLabel>
+          <CategoryChooser value={wishCategory} onChange={setWishCategory} />
           <div className="mt-3 flex flex-col gap-2">
             <TextField label="Price" value={price} onChange={setPrice} placeholder="Optional" />
             <TextField label="Need by" type="date" value={needBy} onChange={setNeedBy} />

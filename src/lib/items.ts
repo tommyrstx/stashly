@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { requireUser } from "./supabase/server";
-import type { Item, Section } from "./types";
+import type { Category, Item, Section } from "./types";
 import { isUnlockTokenValid, VAULT_COOKIE } from "./vault";
 
 export async function isVaultUnlocked(userId: string): Promise<boolean> {
@@ -39,4 +39,10 @@ export async function getPinState(): Promise<{ hasPin: boolean; lockedOut: boole
   const { data } = await supabase.from("settings").select("pin_hash, locked_until").eq("user_id", user.id).maybeSingle();
   const lockedOut = Boolean(data?.locked_until && new Date(data.locked_until).getTime() > Date.now());
   return { hasPin: Boolean(data?.pin_hash), lockedOut };
+}
+
+export async function listCategories(): Promise<Category[]> {
+  const { supabase } = await requireUser();
+  const { data } = await supabase.from("categories").select("id, name, position").order("position");
+  return (data ?? []) as Category[];
 }

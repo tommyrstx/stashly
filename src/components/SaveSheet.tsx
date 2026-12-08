@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { deleteItem, previewLink, saveItem } from "@/app/actions";
 import type { LinkPreview, Priority, Section } from "@/lib/types";
+import { suggestCategory } from "@/lib/wishcats";
 import { useShell } from "./AppShell";
+import { CategoryChooser } from "./CategoryChooser";
 import { AutoBadge, CategoryPicker, PriorityPicker, SectionPicker, TextField } from "./fields";
 import { ClipboardIcon, LinkIcon, LockIcon, PinIcon } from "./icons";
 import { PrimaryButton, SectionLabel, Sheet } from "./Sheet";
@@ -13,13 +15,14 @@ const LABEL: Record<Section, string> = { wishlist: "Wishlist", places: "Places",
 const looksLikeUrl = (s: string) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(s.trim()) || /https?:\/\/\S+/i.test(s);
 
 export function SaveSheet({ initialUrl, onClose }: { initialUrl: string; onClose: () => void }) {
-  const { toast } = useShell();
+  const { toast, categories } = useShell();
   const [url, setUrl] = useState(initialUrl);
   const [preview, setPreview] = useState<LinkPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [section, setSection] = useState<Section | null>(null);
   const [priority, setPriority] = useState<Priority>("plan");
+  const [wishCategory, setWishCategory] = useState<string | null>(null);
   const [needBy, setNeedBy] = useState("");
   const [price, setPrice] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -45,8 +48,9 @@ export function SaveSheet({ initialUrl, onClose }: { initialUrl: string; onClose
     setSection(p.section);
     setPrice(p.price ?? "");
     setCategory(p.category);
+    setWishCategory(suggestCategory(p.title, categories));
     setCity(p.city ?? "");
-  }, []);
+  }, [categories]);
 
   useEffect(() => {
     if (!initialUrl) return;
@@ -79,6 +83,7 @@ export function SaveSheet({ initialUrl, onClose }: { initialUrl: string; onClose
         ...preview,
         section,
         priority,
+        category_id: section === "wishlist" ? wishCategory : null,
         need_by: needBy || null,
         price: price || null,
         category,
@@ -195,6 +200,10 @@ export function SaveSheet({ initialUrl, onClose }: { initialUrl: string; onClose
             <>
               <SectionLabel>Priority</SectionLabel>
               <PriorityPicker value={priority} onChange={setPriority} />
+              <SectionLabel extra={wishCategory && wishCategory === suggestCategory(preview.title, categories) ? <AutoBadge>Suggested</AutoBadge> : null}>
+                Category
+              </SectionLabel>
+              <CategoryChooser value={wishCategory} onChange={setWishCategory} />
               <div className="mt-3 flex flex-col gap-2">
                 <TextField label="Price" value={price} onChange={setPrice} placeholder="Optional" />
                 <TextField label="Need by" type="date" value={needBy} onChange={setNeedBy} />

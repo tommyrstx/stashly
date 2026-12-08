@@ -8,7 +8,8 @@ import { redirect } from "next/navigation";
 import { isVaultUnlocked } from "@/lib/items";
 import { buildPreview } from "@/lib/preview";
 import { ACCOUNT_LOGIN, createClient, requireUser } from "@/lib/supabase/server";
-import { PLACE_CATEGORIES, PRIORITIES, SECTIONS, type Item, type LinkPreview, type Priority, type Section } from "@/lib/types";
+import { PLACE_CATEGORIES, PRIORITIES, SECTIONS, type Category, type Item, type LinkPreview, type Priority, type Section } from "@/lib/types";
+import { suggestCategory } from "@/lib/wishcats";
 import { makeUnlockToken, VAULT_COOKIE, vaultCookieOptions } from "@/lib/vault";
 
 type Result<T = null> = { ok: true; data: T } | { ok: false; error: string };
@@ -106,7 +107,23 @@ function clean(input: Partial<Item>, section: Section) {
     lat: section === "places" ? num(input.lat) : null,
     lng: section === "places" ? num(input.lng) : null,
     platform: section === "vault" ? str(input.platform, 60) : null,
+    category_id: section === "wishlist" ? (str(input.category_id, 40) ?? null) : null,
+    priority_locked: section === "wishlist" ? Boolean(input.priority_locked) : false,
   };
+}
+
+/** Your categories, used to check a category id is yours and to suggest one for new items. */
+async function ownCategories() {
+  const { supabase } = await requireUser();
+  const { data } = await supabase.from("categories").select("id, name, position").order("position");
+  return (data ?? []) as Category[];
+}
+
+/** A category id is kept only if it is one of yours; otherwise one is suggested from the title. */
+function pickCategory(categories: Category[], requested: unknown, title: string | null | undefined, suggest: boolean) {
+  if (typeof requested === "string" && categories.some((c) => c.id === requested)) return requested;
+  if (requested === null && !suggest) return null;
+  return suggest ? suggestCategory(title, categories) : null;
 }
 
 export async function saveItem(input: Partial<Item>): Promise<Result<{ id: string }>> {
@@ -115,9 +132,11 @@ export async function saveItem(input: Partial<Item>): Promise<Result<{ id: strin
   if (!SECTIONS.includes(section)) return fail("Pick where to save it");
   const url = str(input.url, 2000);
   if (!url || !/^https?:\/\//i.test(url)) return fail("That doesn't look like a link");
+  const categories = section === "wishlist" ? await ownCategories() : [];
+  const category_id = section === "wishlist" ? pickCategory(categories, input.category_id, input.title, input.category_id === undefined) : null;
   const { data, error } = await supabase
     .from("items")
-    .insert({ ...clean(input, section), url, domain: str(input.domain, 200) })
+    .insert({ ...clean({ ...input, category_id }, section), url, domain: str(input.domain, 200) })
     .select("id")
     .single();
   if (error) return fail(error.message);
@@ -137,6 +156,12 @@ export async function updateItem(id: string, patch: Partial<Item>): Promise<Resu
   const section = (SECTIONS.includes(patch.section as Section) ? patch.section : item.section) as Section;
   if ((item.section === "vault" || section === "vault") && !(await isVaultUnlocked(user.id))) return fail("Unlock the Vault first");
   const merged = { ...item, ...patch };
+  if ("category_id" in patch) {
+    merged.category_id = pickCategory(await ownCategories(), patch.category_id, null, false);
+  }
+  // Choosing a priority yourself keeps it, even when a need-by date is close; changing the date re-arms it.
+  if (patch.priority && patch.priority !== item.priority) merged.priority_locked = true;
+  else if ("need_by" in patch && patch.need_by !== item.need_by) merged.priority_locked = false;
   if (section === "vault" && item.section !== "vault" && !merged.platform && item.domain) {
     const { platformName } = await import("@/lib/platform");
     merged.platform = platformName(item.domain);
@@ -259,6 +284,8 @@ export async function importItems(
   input: { url: string; title?: string | null; price?: string | null; image?: string | null }[],
   section: Section,
   priority: Priority,
+  /** A category for all of them, or "auto" to suggest one per item from its name. */
+  category: string | "auto" | null = "auto",
 ): Promise<Result<{ added: number; skipped: number }>> {
   const { supabase, user } = await requireUser();
   if (!SECTIONS.includes(section)) return fail("Pick where to save them");
@@ -273,9 +300,11 @@ export async function importItems(
   const { data: existing } = await supabase.from("items").select("url").eq("section", section);
   const have = new Set((existing ?? []).map((r) => r.url as string));
   const fresh = items.filter((i) => !have.has(i.url));
+  const categories = section === "wishlist" ? await ownCategories() : [];
   const now = Date.now();
   const rows = fresh.map((i, idx) => {
     const domain = baseDomain(hostnameOf(i.url));
+    const category_id = pickCategory(categories, category === "auto" ? undefined : category, i.title, category === "auto");
     return {
       ...clean(
         {
@@ -286,6 +315,7 @@ export async function importItems(
           priority,
           site_name: platformName(i.url),
           platform: platformName(i.url),
+          category_id,
         },
         section,
       ),
@@ -301,4 +331,80 @@ export async function importItems(
   }
   revalidatePath("/", "layout");
   return ok({ added: rows.length, skipped: items.length - rows.length });
+}
+
+// ---------- bulk changes (select mode) ----------
+
+/** Sets priority and/or category on many items at once. Placing items yourself locks their priority. */
+export async function bulkUpdate(ids: string[], patch: { priority?: Priority; category_id?: string | null }): Promise<Result> {
+  const { supabase } = await requireUser();
+  if (!ids.length) return ok(null);
+  const update: Record<string, unknown> = {};
+  if (patch.priority && PRIORITIES.includes(patch.priority)) {
+    update.priority = patch.priority;
+    update.priority_locked = true;
+  }
+  if ("category_id" in patch) update.category_id = pickCategory(await ownCategories(), patch.category_id, null, false);
+  if (!Object.keys(update).length) return ok(null);
+  const { error } = await supabase.from("items").update(update).in("id", ids.slice(0, 1000)).eq("section", "wishlist");
+  if (error) return fail(error.message);
+  revalidatePath("/", "layout");
+  return ok(null);
+}
+
+/** Moves many items to another section (e.g. Wishlist → Places). */
+export async function bulkMove(ids: string[], section: Section): Promise<Result> {
+  if (!SECTIONS.includes(section)) return fail("Pick a section");
+  for (const id of ids.slice(0, 500)) {
+    const res = await updateItem(id, { section });
+    if (!res.ok) return res;
+  }
+  return ok(null);
+}
+
+export async function bulkDelete(ids: string[]): Promise<Result> {
+  const { supabase, user } = await requireUser();
+  if (!ids.length) return ok(null);
+  let query = supabase.from("items").delete().in("id", ids.slice(0, 1000));
+  if (!(await isVaultUnlocked(user.id))) query = query.neq("section", "vault");
+  const { error } = await query;
+  if (error) return fail(error.message);
+  revalidatePath("/", "layout");
+  return ok(null);
+}
+
+// ---------- categories ----------
+
+export async function createCategory(name: string): Promise<Result<Category>> {
+  const { supabase } = await requireUser();
+  const clean = name.trim().slice(0, 40);
+  if (!clean) return fail("Give it a name");
+  const { data: last } = await supabase.from("categories").select("position").order("position", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await supabase
+    .from("categories")
+    .insert({ name: clean, position: (last?.position ?? 0) + 1 })
+    .select("id, name, position")
+    .single();
+  if (error) return fail(error.code === "23505" ? "You already have that category" : error.message);
+  revalidatePath("/", "layout");
+  return ok(data as Category);
+}
+
+export async function renameCategory(id: string, name: string): Promise<Result> {
+  const { supabase } = await requireUser();
+  const clean = name.trim().slice(0, 40);
+  if (!clean) return fail("Give it a name");
+  const { error } = await supabase.from("categories").update({ name: clean }).eq("id", id);
+  if (error) return fail(error.code === "23505" ? "You already have that category" : error.message);
+  revalidatePath("/", "layout");
+  return ok(null);
+}
+
+/** Deleting a category keeps its items; they just have no category. */
+export async function deleteCategory(id: string): Promise<Result> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("categories").delete().eq("id", id);
+  if (error) return fail(error.message);
+  revalidatePath("/", "layout");
+  return ok(null);
 }

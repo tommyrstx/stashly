@@ -140,3 +140,30 @@ describe("bulk import parsing", () => {
     expect(() => new Function(code)).not.toThrow();
   });
 });
+
+import { priceValue, suggestCategory } from "./wishcats";
+
+describe("wishlist categories", () => {
+  const cats = ["Care", "Fasyun", "Coffee", "Audio", "Run", "Osmo", "Workspace", "Badminton", "Random"].map((name, i) => ({ id: `c${i}`, name }));
+  const name = (title: string) => cats.find((c) => c.id === suggestCategory(title, cats))?.name ?? null;
+  it("suggests from the product name", () => {
+    expect(name("Hario V60 Dripper 02 Keramik")).toBe("Coffee");
+    expect(name("Sony WH-1000XM5 Headphones")).toBe("Audio");
+    expect(name("Nike Pegasus 41 Running Shoes")).toBe("Run");
+    expect(name("Kemeja Linen Pria Lengan Panjang")).toBe("Fasyun");
+    expect(name("DJI Osmo Pocket 3 Creator Combo")).toBe("Osmo");
+    expect(name("Raket Yonex Astrox 88D")).toBe("Badminton");
+    expect(name("Serum Niacinamide 10%")).toBe("Care");
+  });
+  it("stays empty when unsure, and only uses categories you have", () => {
+    expect(name("Gift card 100k")).toBeNull();
+    expect(name("Tenda camping 4 orang")).toBeNull(); // no Outdoors category in this list
+  });
+  it("reads prices for sorting", () => {
+    expect(priceValue("Rp1.299.000")).toBe(1299000);
+    expect(priceValue("Rp89.500")).toBe(89500);
+    expect(priceValue("$85.50")).toBe(85.5);
+    expect(priceValue("RM 1,250")).toBe(1250);
+    expect(priceValue(null)).toBeNull();
+  });
+});

@@ -53,10 +53,11 @@ function BookmarkletLink() {
 
 export function ImportView() {
   const router = useRouter();
-  const { toast } = useShell();
+  const { toast, categories } = useShell();
   const [text, setText] = useState("");
   const [section, setSection] = useState<Section>("wishlist");
   const [priority, setPriority] = useState<Priority>("plan");
+  const [category, setCategory] = useState<string>("auto");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -76,7 +77,7 @@ export function ImportView() {
   function save() {
     setError(null);
     start(async () => {
-      const res = await importItems(parsed.items, section, priority);
+      const res = await importItems(parsed.items, section, priority, category === "none" ? null : category);
       if (!res.ok) return setError(res.error);
       const { added, skipped } = res.data;
       toast({ text: `Imported ${added} to ${LABEL[section]}${skipped ? ` · ${skipped} already there` : ""}` });
@@ -130,7 +131,22 @@ export function ImportView() {
             <>
               <SectionLabel>Priority for all</SectionLabel>
               <PriorityPicker value={priority} onChange={setPriority} />
-              <p className="mt-2 text-xs text-muted">You can change any item afterwards with its ⋯ button.</p>
+              <SectionLabel>Category</SectionLabel>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                aria-label="Category"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-ink outline-none"
+              >
+                <option value="auto">Suggest from each item&apos;s name</option>
+                <option value="none">No category</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    All in {c.name}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-2 text-xs text-muted">You can change any item afterwards with Select or its ⋯ button.</p>
             </>
           )}
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useCallback, useContext, useEffect, useState } from "react";
-import type { Item, Section } from "@/lib/types";
+import type { Category, Item, Section } from "@/lib/types";
 import { EditSheet } from "./EditSheet";
 import { LogoMark } from "./Logo";
 import { CheckIcon, GearIcon, HeartIcon, LockIcon, PinIcon, PlusIcon } from "./icons";
@@ -16,6 +16,7 @@ interface Toast {
 }
 
 interface Shell {
+  categories: Category[];
   openSave: (url?: string) => void;
   openEdit: (item: Item) => void;
   toast: (t: Toast) => void;
@@ -53,7 +54,15 @@ function AddParamWatcher({ onAdd }: { onAdd: (url: string) => void }) {
   return null;
 }
 
-export function AppShell({ counts, children }: { counts: Record<Section, number>; children: React.ReactNode }) {
+export function AppShell({
+  counts,
+  categories,
+  children,
+}: {
+  counts: Record<Section, number>;
+  categories: Category[];
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const [save, setSave] = useState<{ url: string } | null>(null);
   const [editing, setEditing] = useState<Item | null>(null);
@@ -97,7 +106,7 @@ export function AppShell({ counts, children }: { counts: Record<Section, number>
   }, [save, editing]);
 
   return (
-    <ShellContext.Provider value={{ openSave, openEdit: setEditing, toast: showToast }}>
+    <ShellContext.Provider value={{ categories, openSave, openEdit: setEditing, toast: showToast }}>
       <Suspense fallback={null}>
         <AddParamWatcher onAdd={openSave} />
       </Suspense>

@@ -91,3 +91,21 @@ revoke all on function public.login_gate() from public;
 revoke all on function public.login_record(boolean) from public;
 grant execute on function public.login_gate() to anon, authenticated;
 grant execute on function public.login_record(boolean) to anon, authenticated;
+
+-- Wishlist categories (your own list).
+create table if not exists public.categories (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name        text not null check (length(trim(name)) between 1 and 40),
+  position    int not null default 0,
+  created_at  timestamptz not null default now()
+);
+create unique index if not exists categories_user_name_idx on public.categories (user_id, lower(name));
+alter table public.categories enable row level security;
+drop policy if exists "own categories" on public.categories;
+create policy "own categories" on public.categories
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+alter table public.items add column if not exists category_id uuid references public.categories (id) on delete set null;
+alter table public.items add column if not exists priority_locked boolean not null default false;
+create index if not exists items_category_idx on public.items (category_id);
