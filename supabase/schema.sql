@@ -109,3 +109,20 @@ create policy "own categories" on public.categories
 alter table public.items add column if not exists category_id uuid references public.categories (id) on delete set null;
 alter table public.items add column if not exists priority_locked boolean not null default false;
 create index if not exists items_category_idx on public.items (category_id);
+
+-- Small copies of Wishlist product pictures (some shops' image links expire after an hour).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('thumbs', 'thumbs', true, 512000, array['image/jpeg','image/png','image/webp','image/gif','image/avif'])
+on conflict (id) do update set public = true, file_size_limit = 512000;
+drop policy if exists "thumbs: owner writes" on storage.objects;
+create policy "thumbs: owner writes" on storage.objects for insert to authenticated
+  with check (bucket_id = 'thumbs' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "thumbs: owner updates" on storage.objects;
+create policy "thumbs: owner updates" on storage.objects for update to authenticated
+  using (bucket_id = 'thumbs' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "thumbs: owner deletes" on storage.objects;
+create policy "thumbs: owner deletes" on storage.objects for delete to authenticated
+  using (bucket_id = 'thumbs' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "thumbs: owner reads" on storage.objects;
+create policy "thumbs: owner reads" on storage.objects for select to authenticated
+  using (bucket_id = 'thumbs' and (storage.foldername(name))[1] = auth.uid()::text);
