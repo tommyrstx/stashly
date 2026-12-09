@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const TINTS = ["#1E2A22", "#22222A", "#26222E", "#2A241A", "#1A2229", "#28231E", "#2A1F24"];
 
@@ -13,10 +13,18 @@ function tintFor(seed: string) {
 /** The link's preview image, loaded straight from the source site. Falls back to a tinted tile with a letter. */
 export function Thumb({ src, seed, className = "size-14 rounded-[10px]" }: { src: string | null; seed: string; className?: string }) {
   const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  // A picture that already failed before the page came alive never fires onError; catch it here.
+  useEffect(() => {
+    const img = ref.current;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the browser's load result once
+    if (img && img.complete && img.naturalWidth === 0) setFailed(true);
+  }, [src]);
   if (src && !failed) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        ref={ref}
         src={src}
         alt=""
         loading="lazy"
