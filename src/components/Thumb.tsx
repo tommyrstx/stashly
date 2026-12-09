@@ -17,7 +17,6 @@ export function Thumb({ src, seed, className = "size-14 rounded-[10px]" }: { src
   // A picture that already failed before the page came alive never fires onError; catch it here.
   useEffect(() => {
     const img = ref.current;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the browser's load result once
     if (img && img.complete && img.naturalWidth === 0) setFailed(true);
   }, [src]);
   if (src && !failed) {
