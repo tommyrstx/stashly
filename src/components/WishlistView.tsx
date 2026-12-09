@@ -131,14 +131,14 @@ function ItemView({ item, categoryName, showPriority, selecting, selected, onSel
     variant === "row" ? (
       <>
         {check}
-        <Thumb src={item.image_url} seed={item.domain ?? item.title} className="size-[52px] rounded-[10px]" />
-        <div className="min-w-0 flex-1">
-          <div className="line-clamp-2 text-[15px] leading-snug font-semibold">{item.title}</div>
-          <div className="mt-0.5 truncate text-[13px] text-muted">
+        <Thumb src={item.image_url} seed={item.domain ?? item.title} className="size-[84px] rounded-xl" />
+        <div className="flex min-h-[84px] min-w-0 flex-1 flex-col justify-between py-0.5">
+          <div className="line-clamp-2 text-sm leading-snug font-semibold">{item.title}</div>
+          <div className="truncate text-xs text-muted">
             <Meta item={item} categoryName={categoryName} showPriority={showPriority} />
           </div>
+          <div className="text-sm font-bold">{item.price ?? <span className="font-normal text-faint">No price</span>}</div>
         </div>
-        {item.price && <div className="shrink-0 text-[13px] font-semibold">{item.price}</div>}
       </>
     ) : (
       <>
@@ -156,7 +156,7 @@ function ItemView({ item, categoryName, showPriority, selecting, selected, onSel
 
   const base =
     variant === "row"
-      ? `flex items-center gap-3 py-2 pl-3 ${selecting ? "pr-3" : ""} ${selected ? "bg-raised" : ""}`
+      ? `flex items-center gap-3 py-2.5 pl-3 ${selecting ? "pr-3" : ""} ${selected ? "bg-raised" : ""}`
       : `relative block rounded-[14px] bg-surface p-2.5 ${selected ? "shadow-[inset_0_0_0_2px_var(--color-accent)]" : ""}`;
   const lifted = overlay ? "rotate-[-2deg] scale-[1.03] shadow-[0_18px_40px_rgba(0,0,0,0.7),0_0_0_1.5px_var(--color-accent)] rounded-[14px] bg-raised" : "";
   // Long-pressing a link on iPhone would open its preview menu instead of starting the drag.
@@ -197,7 +197,7 @@ function ItemView({ item, categoryName, showPriority, selecting, selected, onSel
           onClick={() => openEdit(item)}
           className={
             variant === "row"
-              ? "flex h-11 w-11 shrink-0 items-center justify-center text-faint hover:text-ink"
+              ? "flex h-11 w-11 shrink-0 items-center justify-center self-end text-faint hover:text-ink"
               : "absolute top-4 right-4 flex size-8 items-center justify-center rounded-full bg-black/70 text-ink opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
           }
         >
