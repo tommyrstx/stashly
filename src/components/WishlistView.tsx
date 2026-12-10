@@ -95,7 +95,6 @@ interface RowProps {
   selected: boolean;
   onSelect: (item: Item, shift: boolean) => void;
   draggable: boolean;
-  variant: "row" | "card";
   overlay?: boolean;
 }
 
@@ -113,7 +112,7 @@ function Meta({ item, categoryName, showPriority }: { item: Item; categoryName: 
   );
 }
 
-function ItemView({ item, categoryName, showPriority, selecting, selected, onSelect, draggable, variant, overlay }: RowProps) {
+function ItemView({ item, categoryName, showPriority, selecting, selected, onSelect, draggable, overlay }: RowProps) {
   const { openEdit } = useShell();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.id, disabled: !draggable || overlay });
   // Only the pointer listeners: the link keeps being a link for screen readers and keyboards.
@@ -127,52 +126,41 @@ function ItemView({ item, categoryName, showPriority, selecting, selected, onSel
       {selected && <CheckIcon size={15} strokeWidth={2.8} />}
     </span>
   );
-  const body =
-    variant === "row" ? (
-      <>
-        {check}
-        <Thumb src={item.image_url} seed={item.domain ?? item.title} className="size-[84px] rounded-xl" />
-        <div className="flex min-h-[84px] min-w-0 flex-1 flex-col justify-between py-0.5">
-          <div className="line-clamp-2 text-sm leading-snug font-semibold">{item.title}</div>
-          <div className="truncate text-xs text-muted">
-            <Meta item={item} categoryName={categoryName} showPriority={showPriority} />
-          </div>
-          <div className="text-sm font-bold">{item.price ?? <span className="font-normal text-faint">No price</span>}</div>
-        </div>
-      </>
-    ) : (
-      <>
-        <Thumb src={item.image_url} seed={item.domain ?? item.title} className="h-[120px] w-full rounded-[10px]" />
-        <div className="mt-2.5 line-clamp-2 text-sm font-semibold">{item.title}</div>
-        <div className="mt-0.5 flex justify-between gap-2 text-[13px] text-muted">
-          <span className="truncate">
-            <Meta item={item} categoryName={categoryName} showPriority={showPriority} />
-          </span>
-          {item.price && <span className="shrink-0 font-semibold text-ink">{item.price}</span>}
-        </div>
-        {check && <span className="absolute top-4 left-4">{check}</span>}
-      </>
-    );
+  // Tokopedia-style card: square picture, one-line name, price, then category/shop.
+  const body = (
+    <>
+      <div className="relative">
+        <Thumb
+          src={item.image_url}
+          seed={item.domain ?? item.title}
+          className={`aspect-square w-full rounded-lg ${selected ? "ring-2 ring-accent ring-offset-2 ring-offset-bg" : ""}`}
+        />
+        {check && <span className="absolute top-2 left-2">{check}</span>}
+      </div>
+      <div className="mt-1.5 truncate text-[13px] leading-snug">{item.title}</div>
+      <div className="mt-0.5 text-sm font-bold">{item.price ?? <span className="font-normal text-faint">No price</span>}</div>
+      <div className="mt-0.5 truncate pr-7 text-xs text-muted">
+        <Meta item={item} categoryName={categoryName} showPriority={showPriority} />
+      </div>
+    </>
+  );
 
-  const base =
-    variant === "row"
-      ? `flex items-center gap-3 py-2.5 pl-3 ${selecting ? "pr-3" : ""} ${selected ? "bg-raised" : ""}`
-      : `relative block rounded-[14px] bg-surface p-2.5 ${selected ? "shadow-[inset_0_0_0_2px_var(--color-accent)]" : ""}`;
-  const lifted = overlay ? "rotate-[-2deg] scale-[1.03] shadow-[0_18px_40px_rgba(0,0,0,0.7),0_0_0_1.5px_var(--color-accent)] rounded-[14px] bg-raised" : "";
+  const base = "relative block w-full min-w-0 text-left";
+  const lifted = overlay ? "rotate-[-2deg] scale-[1.03] rounded-xl bg-raised p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.7),0_0_0_1.5px_var(--color-accent)]" : "";
   // Long-pressing a link on iPhone would open its preview menu instead of starting the drag.
   const noCallout = "select-none [-webkit-touch-callout:none]";
 
   return (
     <div
       ref={setNodeRef}
-      className={`group relative ${variant === "row" ? "flex items-center border-b border-line last:border-b-0" : ""} ${isDragging ? "opacity-30" : ""} ${lifted}`}
+      className={`group relative min-w-0 ${isDragging ? "opacity-30" : ""} ${lifted}`}
     >
       {selecting ? (
         <button
           type="button"
           aria-pressed={selected}
           onClick={(e) => onSelect(item, e.shiftKey)}
-          className={`${base} w-full min-w-0 flex-1 text-left`}
+          className={base}
         >
           {body}
         </button>
@@ -186,7 +174,7 @@ function ItemView({ item, categoryName, showPriority, selecting, selected, onSel
           onClick={(e) => {
             if (Date.now() - lastDragEnd < 400) e.preventDefault();
           }}
-          className={`${base} min-w-0 flex-1 ${noCallout} ${variant === "row" ? "hover:bg-raised/60" : ""}`}
+          className={`${base} ${noCallout}`}
         >
           {body}
         </a>
@@ -195,13 +183,9 @@ function ItemView({ item, categoryName, showPriority, selecting, selected, onSel
         <button
           aria-label={`Edit ${item.title}`}
           onClick={() => openEdit(item)}
-          className={
-            variant === "row"
-              ? "flex h-11 w-11 shrink-0 items-center justify-center self-end text-faint hover:text-ink"
-              : "absolute top-4 right-4 flex size-8 items-center justify-center rounded-full bg-black/70 text-ink opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
-          }
+          className="absolute right-0 bottom-0 flex size-7 items-center justify-center rounded-full text-faint hover:text-ink"
         >
-          <MoreIcon size={variant === "row" ? 20 : 18} />
+          <MoreIcon size={18} />
         </button>
       )}
     </div>
@@ -216,14 +200,14 @@ function GroupView({ group, droppable, children, isOver }: { group: Group; dropp
   return (
     <section
       ref={setNodeRef}
-      className={`mt-4 min-w-0 rounded-2xl transition-colors md:mt-0 ${active ? "bg-[#0d1f18] outline-2 outline-offset-4 outline-accent outline-dashed" : ""}`}
+      className={`mt-5 min-w-0 rounded-2xl transition-colors md:mt-0 md:w-[204px] md:shrink-0 md:bg-panel md:p-2 ${active ? "bg-[#0d1f18] outline-2 outline-offset-4 outline-accent outline-dashed" : ""}`}
     >
       <div className="flex h-6 items-center gap-2">
         {group.color !== "none" && <span className="size-2 rounded-full" style={{ background: group.color }} />}
-        <h2 className="truncate text-sm font-bold md:text-[15px]" style={{ color: group.color === "none" ? undefined : group.color }}>
+        <h2 className="shrink-0 truncate text-sm font-bold md:text-[15px]" style={{ color: group.color === "none" ? undefined : group.color }}>
           {group.label}
         </h2>
-        {group.hint && <span className="hidden truncate text-[13px] text-muted sm:inline">{group.hint}</span>}
+        {group.hint && <span className="hidden truncate text-[13px] text-muted sm:inline md:hidden">{group.hint}</span>}
         <span className="ml-auto text-[13px] text-muted">{active ? "Drop here" : group.items.length}</span>
       </div>
       {children}
@@ -493,8 +477,8 @@ export function WishlistView({ items: serverItems }: { items: Item[] }) {
           <div
             className={`mt-1 pb-24 md:mt-5 ${
               prefs.groupBy === "none"
-                ? "md:grid md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-4"
-                : "grid grid-cols-[minmax(0,1fr)] items-start gap-x-5 md:grid-flow-col md:grid-cols-none md:auto-cols-[minmax(240px,1fr)] md:overflow-x-auto md:pb-28"
+                ? "mt-3 grid grid-cols-2 gap-x-2 gap-y-4 md:grid-cols-[repeat(auto-fill,188px)] md:gap-x-4 md:gap-y-5"
+                : "grid grid-cols-[minmax(0,1fr)] md:flex md:items-start md:gap-4 md:overflow-x-auto md:pb-28"
             }`}
           >
             {groups.map((g) => {
@@ -508,33 +492,21 @@ export function WishlistView({ items: serverItems }: { items: Item[] }) {
                   selected={selected.has(i.id)}
                   onSelect={onSelect}
                   draggable={canDrag}
-                  variant={isDesktop ? "card" : "row"}
-                />
+                                  />
               ));
               if (prefs.groupBy === "none") {
-                return isDesktop ? (
+                return (
                   <div key={g.key} className="contents">
-                    {list}
-                  </div>
-                ) : (
-                  <div key={g.key} className="mt-3 overflow-hidden rounded-2xl bg-surface">
                     {list}
                   </div>
                 );
               }
               return (
                 <GroupView key={g.key} group={g} droppable={canDrag}>
-                  {isDesktop ? (
-                    <div className="mt-2.5 flex min-h-20 flex-col gap-2.5">
-                      {list}
-                      {g.items.length === 0 && (
-                        <p className="rounded-[14px] border border-dashed border-line p-3 text-[13px] text-faint">Nothing here</p>
-                      )}
-                    </div>
-                  ) : g.items.length > 0 ? (
-                    <div className="mt-2 overflow-hidden rounded-2xl bg-surface">{list}</div>
+                  {g.items.length > 0 ? (
+                    <div className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-4 md:flex md:min-h-20 md:flex-col md:gap-4">{list}</div>
                   ) : (
-                    <p className="mt-2 rounded-2xl border border-dashed border-line px-3 py-3 text-[13px] text-faint">Nothing here</p>
+                    <p className="mt-2.5 rounded-xl border border-dashed border-line px-3 py-3 text-[13px] text-faint">Nothing here</p>
                   )}
                 </GroupView>
               );
@@ -550,8 +522,7 @@ export function WishlistView({ items: serverItems }: { items: Item[] }) {
                 selected={false}
                 onSelect={() => {}}
                 draggable={false}
-                variant={isDesktop ? "card" : "row"}
-                overlay
+                                overlay
               />
             )}
           </DragOverlay>
