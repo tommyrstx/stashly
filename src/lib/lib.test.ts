@@ -167,3 +167,27 @@ describe("wishlist categories", () => {
     expect(priceValue(null)).toBeNull();
   });
 });
+
+import { canonicalUrl, readSharedText, titleFromUrl } from "./sharelink";
+
+describe("shared shop links", () => {
+  it("keeps the product page a short link leads to, without tracking", () => {
+    expect(canonicalUrl("https://tk.tokopedia.com/ZSGYcvbf8/", "https://www.tokopedia.com/shop/kacang-mix-123456789012?utm_source=x&t_id=1")).toBe(
+      "https://www.tokopedia.com/shop/kacang-mix-123456789012",
+    );
+    expect(canonicalUrl("https://example.com/a?x=1", "https://example.com/a?x=1")).toBe("https://example.com/a?x=1");
+    expect(canonicalUrl("https://tk.tokopedia.com/abc/", "https://tk.tokopedia.com/abc/")).toBe("https://tk.tokopedia.com/abc/");
+  });
+  it("reads the name and price from Tokopedia's share text", () => {
+    expect(readSharedText("Cek Kacang Mix Sehat 1kg seharga Rp170.200 di Tokopedia! https://tk.tokopedia.com/ZSGYcvbf8/")).toEqual({
+      title: "Kacang Mix Sehat 1kg",
+      price: "Rp170.200",
+    });
+    expect(readSharedText("https://tk.tokopedia.com/ZSGYcvbf8/")).toEqual({ title: null, price: null });
+  });
+  it("makes a name from a product address", () => {
+    expect(titleFromUrl("https://www.tokopedia.com/healthysnacksvip/kacang-mix-sehat-panggang-1731938723464512778")).toBe("Kacang mix sehat panggang");
+    expect(titleFromUrl("https://shopee.co.id/Linen-Overshirt-Sand-i.123.456")).toBe("Linen Overshirt Sand");
+    expect(titleFromUrl("https://tk.tokopedia.com/ZSGYcvbf8/")).toBeNull();
+  });
+});

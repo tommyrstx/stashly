@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteItem, updateItem } from "@/app/actions";
+import { deleteItem, refreshItem, updateItem } from "@/app/actions";
 import type { Item, Priority, Section } from "@/lib/types";
 import { useShell } from "./AppShell";
 import { CategoryChooser } from "./CategoryChooser";
@@ -42,6 +42,17 @@ export function EditSheet({ item, onClose }: { item: Item; onClose: () => void }
       onClose();
       router.refresh();
       if (section !== item.section) toast({ text: `Moved to ${section.charAt(0).toUpperCase()}${section.slice(1)}` });
+    });
+  }
+
+  function refresh() {
+    start(async () => {
+      const res = await refreshItem(item.id);
+      if (!res.ok) return setError(res.error);
+      const { updated } = res.data;
+      onClose();
+      router.refresh();
+      toast({ text: updated.length ? `Updated ${updated.join(", ")}` : "The shop didn't share more details" });
     });
   }
 
@@ -112,9 +123,18 @@ export function EditSheet({ item, onClose }: { item: Item; onClose: () => void }
 
       <button
         type="button"
+        onClick={refresh}
+        disabled={pending}
+        className="mt-6 h-11 w-full rounded-xl border border-line-strong text-[15px] font-semibold text-soft"
+      >
+        Refresh details from the link
+      </button>
+
+      <button
+        type="button"
         onClick={remove}
         disabled={pending}
-        className={`mt-6 mb-2 h-11 w-full rounded-xl text-[15px] font-semibold ${
+        className={`mt-2 mb-2 h-11 w-full rounded-xl text-[15px] font-semibold ${
           confirmDelete ? "bg-now text-black" : "border border-line-strong text-now"
         }`}
       >

@@ -4,6 +4,7 @@ import { readMeta } from "./meta";
 import { safeFetch } from "./net";
 import { categorize, parseGoogleMapsUrl, readNominatim, splitGoogleTitle } from "./places";
 import { baseDomain, hostnameOf, platformName } from "./platform";
+import { canonicalUrl, readSharedText, titleFromUrl } from "./sharelink";
 import type { LinkPreview, Section } from "./types";
 
 /** Pulls the first http(s) URL out of pasted text, adding https:// when it is missing. */
@@ -104,22 +105,43 @@ export async function buildPreview(rawUrl: string, learned: Map<string, Section>
 
   let isProduct = false;
   let isAdult = false;
+  let finalUrl = url;
   try {
     const res = await safeFetch(url);
+    finalUrl = res.finalUrl;
     if (res.body) {
       const meta = readMeta(res.body, res.finalUrl);
       isProduct = meta.isProduct;
       isAdult = meta.isAdult;
-      base.title = meta.title ?? base.title;
+      if (meta.title && !/^(tokopedia|shopee|just a moment|access denied|attention required)\b/i.test(meta.title)) base.title = meta.title;
       base.description = meta.description;
       base.image_url = meta.image;
       base.site_name = meta.siteName;
       base.price = meta.price;
     }
-  } catch {
-    /* Some sites block previews. The link still saves with its domain as the title. */
+  } catch (e) {
+    /* Some sites block previews. The link still saves, named from the shared text or its address. */
+    console.warn("preview: fetch failed", hostnameOf(url), e instanceof Error ? e.message : e);
+  }
+  if (base.title === domain || !base.image_url) {
+    console.warn("preview: incomplete", hostnameOf(url), "->", hostnameOf(finalUrl), {
+      title: base.title !== domain,
+      image: Boolean(base.image_url),
+    });
   }
 
-  const { section, reason } = detectSection({ url, learned, isProduct, isAdultPage: isAdult });
-  return { ...base, section, reason, platform: platformName(url) };
+  // Short share links (tk.tokopedia.com, shp.ee, …) are kept as the product page they lead to.
+  const resolved = canonicalUrl(url, finalUrl);
+  if (resolved !== url) {
+    base.url = resolved;
+    base.domain = baseDomain(hostnameOf(resolved));
+  }
+  // Shop apps' Share button adds the product name and price around the link; use them if the page gave none.
+  const shared = readSharedText(rawUrl);
+  if (base.title === domain && shared.title) base.title = shared.title;
+  base.price ??= shared.price;
+  if (base.title === domain) base.title = titleFromUrl(base.url) ?? domain;
+
+  const { section, reason } = detectSection({ url: base.url, learned, isProduct, isAdultPage: isAdult });
+  return { ...base, section, reason, platform: platformName(base.url) };
 }

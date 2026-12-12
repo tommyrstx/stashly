@@ -435,3 +435,43 @@ export async function deleteCategory(id: string): Promise<Result> {
   revalidatePath("/", "layout");
   return ok(null);
 }
+
+/**
+ * Tries again to read a saved link's name, picture and price (e.g. after a shop blocked the first try).
+ * Only fills in what is missing or was a placeholder, so names you typed yourself are kept.
+ */
+export async function refreshItem(id: string): Promise<Result<{ updated: string[] }>> {
+  const { supabase, user, item } = await loadOwnItem(id);
+  if (!item) return fail("Not found");
+  if (item.section === "vault" && !(await isVaultUnlocked(user.id))) return fail("Unlock the Vault first");
+  let preview: LinkPreview;
+  try {
+    preview = await buildPreview(item.url, await learnedSites());
+  } catch {
+    return fail("Couldn't read that link");
+  }
+  const update: Record<string, unknown> = {};
+  const updated: string[] = [];
+  const placeholderTitle = !item.title || item.title === item.domain || /^(www\.)?[a-z0-9-]+(\.[a-z]{2,})+$/i.test(item.title);
+  if (placeholderTitle && preview.title && preview.title !== preview.domain) {
+    update.title = preview.title.slice(0, 300);
+    updated.push("name");
+  }
+  if (preview.image_url) {
+    update.image_url = item.section === "wishlist" ? await keepThumbnail(supabase, user.id, preview.image_url) : preview.image_url;
+    updated.push("picture");
+  }
+  if (item.section === "wishlist" && !item.price && preview.price) {
+    update.price = preview.price;
+    updated.push("price");
+  }
+  if (preview.url !== item.url) {
+    update.url = preview.url;
+    update.domain = preview.domain;
+  }
+  if (!Object.keys(update).length) return ok({ updated });
+  const { error } = await supabase.from("items").update(update).eq("id", id);
+  if (error) return fail(error.message);
+  revalidatePath("/", "layout");
+  return ok({ updated });
+}
